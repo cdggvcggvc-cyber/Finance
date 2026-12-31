@@ -271,24 +271,144 @@ function timeString(seconds){let s=Math.floor(seconds),h=Math.floor(s/3600),m=Ma
 function formatDate(t){return new Date(t).toLocaleString("ru-RU",{day:"2-digit",month:"2-digit",year:"numeric",hour:"2-digit",minute:"2-digit"})}
 function getShiftInfo(t){return t.durationSeconds>0?timeString(t.durationSeconds)+" · "+money(t.amount/(t.durationSeconds/3600))+"/ч":""}
 
+/* Исправленный редактор целей и долгов */
 function openGoalEditor(goal){
- let g=goal||{type:"goal",name:"",target:"",progress:0,main:!mainGoal()};
- let body=`<div class="field"><label for="goalType">Тип карточки</label><select id="goalType"><option value="goal" ${g.type!=="debt"?"selected":""}>Цель</option><option value="debt" ${g.type==="debt"?"selected":""}>Долг</option></select></div>`+
- inputField("goalNameInput","Название",g.name)+inputField("goalTargetInput","Общая сумма, ₽",g.target,"number",'min="0" step="1"')+
- inputField("goalProgressInput",g.type==="debt"?"Уже погашено, ₽":"Уже накоплено, ₽",g.progress,"number",'min="0" step="1"')+
- `<label class="checkline"><input type="checkbox" id="goalMainInput" ${g.main?"checked":""}>Основная карточка для автоотчислений</label>`;
- showModal(goal.id?"Изменить карточку":"Новая карточка",body,[{text:"Отмена"},{text:"Сохранить",className:"primary",action:()=>{
-  let name=$("goalNameInput").value.trim(),target=safeNum($("goalTargetInput").value),progress=safeNum($("goalProgressInput").value),type=$("goalType").value;
-  if(!name||!target){showModal("Проверьте данные","Введите название и общую сумму.",[{text:"Понятно"}]);return}
-  let main=$("goalMainInput").checked;
-  if(!goal&&data.goals.length===0)main=true;
-  if(main)data.goals.forEach(x=>x.main=false);
-  if(goal)Object.assign(goal,{name,target,progress,type,main});
-  else data.goals.push({id:makeId(),name,target,progress,type,main});
-  if(!data.goals.some(x=>x.main)&&data.goals.length)data.goals[0].main=true;
-  saveData();updateAll();
- }}]);
+ const isEdit=!!goal;
+ const g=goal||{
+  id:null,
+  type:"goal",
+  name:"",
+  target:"",
+  progress:0,
+  main:!mainGoal()
+ };
+
+ let body=`
+ <div class="field">
+  <label for="goalType">Тип карточки</label>
+  <select id="goalType">
+   <option value="debt" ${g.type==="debt"?"selected":""}>Долг</option>
+   <option value="goal" ${g.type!=="debt"?"selected":""}>Цель</option>
+  </select>
+ </div>
+ ${inputField("goalNameInput","Название",g.name)}
+ ${inputField("goalTargetInput","Общая сумма, ₽",g.target,"number",'min="0" step="1" placeholder="Например, 100000"')}
+ <div class="field">
+  <label for="goalProgressInput" id="goalProgressLabel">${g.type==="debt"?"Уже погашено, ₽":"Уже внесено, ₽"}</label>
+  <input id="goalProgressInput" type="number" min="0" step="1" value="${safeNum(g.progress)}" placeholder="0">
+ </div>
+ <label class="checkline">
+  <input type="checkbox" id="goalMainInput" ${g.main?"checked":""}>
+  Сделать основной (для автоотчислений со смены)
+ </label>
+ <div class="notice red hidden" id="goalFormError"></div>
+ `;
+
+ const buttons=[
+  {text:"Отмена",close:true}
+ ];
+
+ if(isEdit){
+  buttons.push({
+   text:"Удалить карточку",
+   className:"danger",
+   action:()=>{
+    data.goals=data.goals.filter(x=>x.id!==g.id);
+
+    if(data.goals.length&&!data.goals.some(x=>x.main)){
+     data.goals[0].main=true;
+    }
+
+    saveData();
+    updateAll();
+   }
+  });
+ }
+
+ buttons.push({
+  text:"Сохранить",
+  className:"primary",
+  close:false,
+  action:()=>{
+   const name=$("goalNameInput").value.trim();
+   const target=Number($("goalTargetInput").value);
+   const progress=Number($("goalProgressInput").value);
+   const type=$("goalType").value;
+   const main=$("goalMainInput").checked;
+   const error=$("goalFormError");
+
+   let errorText="";
+
+   if(!name){
+    errorText="Введите название карточки.";
+   }else if(!Number.isFinite(target)||target<=0){
+    errorText="Укажите общую сумму больше нуля.";
+   }else if(!Number.isFinite(progress)||progress<0){
+    errorText="Проверьте сумму уже внесённых или погашенных денег.";
+   }
+
+   if(errorText){
+    error.textContent=errorText;
+    error.classList.remove("hidden");
+    return;
+   }
+
+   if(main){
+    data.goals.forEach(x=>x.main=false);
+   }
+
+   if(isEdit){
+    const current=data.goals.find(x=>x.id===g.id);
+
+    if(!current){
+     closeModal();
+     updateAll();
+     return;
+    }
+
+    Object.assign(current,{
+     name,
+     target,
+     progress,
+     type,
+     main
+    });
+   }else{
+    data.goals.push({
+     id:makeId(),
+     name,
+     target,
+     progress,
+     type,
+     main:main||data.goals.length===0
+    });
+   }
+
+   if(data.goals.length&&!data.goals.some(x=>x.main)){
+    data.goals[0].main=true;
+   }
+
+   saveData();
+   updateAll();
+   closeModal();
+  }
+ });
+
+ showModal(
+  isEdit?"Изменить карточку":"Новая карточка",
+  body,
+  buttons
+ );
+
+ /* Подпись суммы меняется вместе с типом карточки */
+ $("goalType").addEventListener("change",()=>{
+  $("goalProgressLabel").textContent=
+   $("goalType").value==="debt"
+    ?"Уже погашено, ₽"
+    :"Уже внесено, ₽";
+ });
 }
+
 function adjustGoal(id,sign){
  let g=data.goals.find(x=>x.id===id);if(!g)return;
  showModal(sign>0?"Пополнить / внести платёж":"Убавить сумму",inputField("goalAdjustAmount","Сумма, ₽","","number",'min="1" step="1" placeholder="Введите сумму"'),[
@@ -297,21 +417,40 @@ function adjustGoal(id,sign){
   g.progress=Math.max(0,g.progress+sign*amount);saveData();updateAll();
  }}]);
 }
+
 function renderGoals(){
  let host=$("goalsList");
- if(!data.goals.length){host.innerHTML='<div class="empty">Пока нет целей или долгов. Нажмите «Добавить».</div>';return}
+
+ if(!data.goals.length){
+  host.innerHTML='<div class="empty">Пока нет целей или долгов. Нажмите «Добавить».</div>';
+  return;
+ }
+
  host.innerHTML=data.goals.map(g=>{
-  let p=g.target?Math.min(100,g.progress/g.target*100):0,remaining=Math.max(0,g.target-g.progress);
+  let p=g.target?Math.min(100,g.progress/g.target*100):0;
+  let remaining=Math.max(0,g.target-g.progress);
   let type=g.type==="debt"?"Долг":"Цель";
-  return `<div class="goal-card" data-goal="${g.id}">
-   <div class="row"><h4>${escapeHtml(g.name)}</h4>${g.main?'<span class="pill">Основная</span>':`<button type="button" class="btn small set-main">Сделать основной</button>`}</div>
+
+  return `<div class="goal-card" data-goal="${escapeHtml(g.id)}">
+   <div class="row">
+    <h4>${escapeHtml(g.name)}</h4>
+    ${g.main?'<span class="pill">Основная</span>':`<button type="button" class="btn small set-main">Сделать основной</button>`}
+   </div>
    <div class="goal-meta">${type} · ${money(g.progress)} из ${money(g.target)}</div>
    <div class="progress"><span style="width:${p}%"></span></div>
-   <div class="row"><span class="muted">Остаток</span><strong>${money(remaining)} · ${Math.round(p)}%</strong></div>
-   <div class="goal-actions"><button type="button" class="btn small greenbtn add-goal">+ Пополнить</button><button type="button" class="btn small danger sub-goal">− Убавить</button><button type="button" class="btn small edit-goal">Изменить</button></div>
+   <div class="row">
+    <span class="muted">Остаток</span>
+    <strong>${money(remaining)} · ${Math.round(p)}%</strong>
+   </div>
+   <div class="goal-actions">
+    <button type="button" class="btn small greenbtn add-goal">+ Пополнить</button>
+    <button type="button" class="btn small danger sub-goal">− Убавить</button>
+    <button type="button" class="btn small edit-goal">Изменить</button>
+   </div>
   </div>`;
  }).join("");
 }
+
 function addTransaction(type,amount,category,date,toGoal,note,durationSeconds=0){
  amount=safeNum(amount);if(!amount)return false;
  data.transactions.push({id:makeId(),type,amount,category:category||"Другое",date:date||Date.now(),toGoal:type==="income"&&!!toGoal,note:note||"",durationSeconds:safeNum(durationSeconds)});return true;
@@ -488,14 +627,42 @@ function restoreBackupUI(){
 
 /* Навигация и действия интерфейса */
 document.querySelectorAll(".tabs button").forEach(b=>b.addEventListener("click",()=>showPage(b.dataset.page)));
-$("addGoalBtn").addEventListener("click",()=>openGoalEditor());
-$("goalsList").addEventListener("click",e=>{
- let card=e.target.closest("[data-goal]");if(!card)return;let g=data.goals.find(x=>x.id===card.dataset.goal);if(!g)return;
- if(e.target.closest(".add-goal"))adjustGoal(g.id,1);
- if(e.target.closest(".sub-goal"))adjustGoal(g.id,-1);
- if(e.target.closest(".edit-goal"))openGoalEditor(g);
- if(e.target.closest(".set-main")){data.goals.forEach(x=>x.main=x.id===g.id);saveData();updateAll()}
+
+/* Кнопка добавления находится вне перерисовываемого списка, поэтому обработчик остаётся активным. */
+$("addGoalBtn").addEventListener("click",()=>{
+ openGoalEditor(null);
 });
+
+/* Делегирование событий карточек: работает и после повторной отрисовки списка. */
+$("goalsList").addEventListener("click",e=>{
+ let card=e.target.closest("[data-goal]");
+ if(!card)return;
+
+ let g=data.goals.find(x=>x.id===card.dataset.goal);
+ if(!g)return;
+
+ if(e.target.closest(".add-goal")){
+  adjustGoal(g.id,1);
+  return;
+ }
+
+ if(e.target.closest(".sub-goal")){
+  adjustGoal(g.id,-1);
+  return;
+ }
+
+ if(e.target.closest(".edit-goal")){
+  openGoalEditor(g);
+  return;
+ }
+
+ if(e.target.closest(".set-main")){
+  data.goals.forEach(x=>x.main=x.id===g.id);
+  saveData();
+  updateAll();
+ }
+});
+
 $("quickIncomeBtn").addEventListener("click",()=>openTransactionEditor("income"));
 $("quickExpenseBtn").addEventListener("click",()=>openTransactionEditor("expense"));
 $("goHistoryBtn").addEventListener("click",()=>showPage("history"));
