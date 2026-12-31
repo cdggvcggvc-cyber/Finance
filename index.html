@@ -11,8 +11,8 @@
 <meta name="application-name" content="MY FINANCE">
 <title>MY FINANCE</title>
 
-<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' rx='110' fill='%23286bfa'/%3E%3Ctext x='256' y='340' text-anchor='middle' font-family='Arial,sans-serif' font-size='300' font-weight='bold' fill='white'%3E₽%3C/text%3E%3C/svg%3E">
-<link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' rx='110' fill='%23286bfa'/%3E%3Ctext x='256' y='340' text-anchor='middle' font-family='Arial,sans-serif' font-size='300' font-weight='bold' fill='white'%3E₽%3C/text%3E%3C/svg%3E">
+
+
 
 <style>
 *{box-sizing:border-box}
@@ -46,6 +46,7 @@ button{cursor:pointer;border:0}
 .btn.danger{background:#793c48}
 .btn.small{padding:8px 10px;font-size:12px}
 .btn.full{width:100%}
+.btn:disabled{opacity:.4;cursor:not-allowed}
 
 /* Верхняя закреплённая панель вкладок */
 .tabs{
@@ -104,6 +105,38 @@ font-size:13px;
 .filterbar button{padding:10px 5px;border-radius:10px;background:#292e40;color:#aeb3c5;font-size:12px}
 .filterbar button.active{background:#6d85f5;color:white}
 </style>
+
+
+
+<meta name="theme-color" content="#202431">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="My Finance">
+<meta name="application-name" content="My Finance">
+
+
+
+
+
+
+
+
+
+
+<meta name="theme-color" content="#202431">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="My Finance">
+<meta name="application-name" content="My Finance">
+
+<link rel="manifest" href="manifest.json">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+<link rel="icon" type="image/png" sizes="512x512" href="icon-512.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+
+
 </head>
 
 <body>
@@ -117,7 +150,6 @@ font-size:13px;
 <span class="pill" id="storageStatus">Сохранено</span>
 </header>
 
-<!-- Вкладки перемещены под шапку -->
 <nav class="tabs">
 <button class="active" type="button" data-page="home">Главная</button>
 <button type="button" data-page="shift">Смена / Таймер</button>
@@ -297,7 +329,8 @@ amount:safeNum(x.amount),
 category:String(x.category||"Другое"),
 date:Number(x.date)||Date.now(),
 toGoal:!!x.toGoal,
-note:String(x.note||"")
+note:String(x.note||""),
+durationSeconds:safeNum(x.durationSeconds)
 }));
 
 return d
@@ -351,6 +384,17 @@ let h=Math.floor(s/3600);
 let m=Math.floor(s%3600/60);
 let sec=s%60;
 return [h,m,sec].map(x=>String(x).padStart(2,"0")).join(":")
+}
+
+/* Формирование информации о длительности и ставке смены */
+function getShiftInfo(t){
+let duration=safeNum(t.durationSeconds);
+
+if(duration<=0)return "";
+
+let rate=Math.round(t.amount/(duration/3600));
+
+return timeString(duration)+" · "+money(rate)+"/ч";
 }
 
 function formatDate(t){
@@ -461,7 +505,8 @@ amount,
 category:category||"Другое",
 date:date||Date.now(),
 toGoal:type==="income"&&!!toGoal,
-note:note||""
+note:note||"",
+durationSeconds:0
 });
 
 return true;
@@ -481,7 +526,7 @@ let options=categories[type].map(c=>
 ).join("");
 
 let body=
-inputField("txAmount","Сумма, ₽",t.amount,"number",'min="1" step="1"')+
+inputField("txAmount","Сумма, ₽",t.amount,"number",'min="0" step="1"')+
 `<div class="field"><label for="txCategory">Категория</label><select id="txCategory">${options}</select></div>`+
 inputField("txDate","Дата и время",new Date(t.date).toISOString().slice(0,16),"datetime-local")+
 inputField("txNote","Комментарий",t.note)+
@@ -501,10 +546,19 @@ action:()=>{
 let amount=safeNum($("txAmount").value);
 let date=new Date($("txDate").value).getTime();
 
-if(!amount||!Number.isFinite(date)){
+if(!Number.isFinite(amount)||!Number.isFinite(date)){
 showModal(
 "Проверьте данные",
-"Введите сумму больше нуля и корректную дату.",
+"Введите корректную сумму и дату.",
+[{text:"Понятно"}]
+);
+return;
+}
+
+if(amount===0&&!(transaction&&transaction.durationSeconds>0)){
+showModal(
+"Проверьте сумму",
+"Для обычной операции сумма должна быть больше нуля.",
 [{text:"Понятно"}]
 );
 return;
@@ -556,6 +610,7 @@ updateAll();
 function renderOperation(t,compact=false){
 let sign=t.type==="income"?"+":"−";
 let cls=t.type==="income"?"green":"red";
+let shiftInfo=getShiftInfo(t);
 
 return `
 <div class="operation">
@@ -565,6 +620,7 @@ return `
 ${formatDate(t.date)}
 ${t.note?" · "+escapeHtml(t.note):""}
 ${t.toGoal?" · в копилку":""}
+${shiftInfo?"<br>"+shiftInfo:""}
 </div>
 ${compact?"":`
 <div class="actions">
@@ -707,20 +763,21 @@ saveData();
 updateAll();
 }
 
-function finishShift(){
-let amount=safeNum($("shiftEarningsInput").value);
-let seconds=getShiftSeconds();
-let toGoal=data.timer.toGoal;
+/* Сохранение завершённой смены, включая смены с нулевым заработком */
+function saveFinishedShift(amount,seconds,toGoal){
+let durationSeconds=Math.max(0,Math.floor(seconds));
 
-if(amount>0){
-addTransaction(
-"income",
-amount,
-"Рабочая смена",
-Date.now(),
-toGoal,
-"Заработок за смену"
-);
+if(amount>0||durationSeconds>0){
+data.transactions.push({
+id:makeId(),
+type:"income",
+amount:safeNum(amount),
+category:"Рабочая смена",
+date:Date.now(),
+toGoal:!!toGoal,
+note:"Заработок за смену",
+durationSeconds:durationSeconds
+});
 }
 
 data.timer={
@@ -737,10 +794,47 @@ updateAll();
 showModal(
 "Смена завершена",
 amount>0?
-"В доходы и историю добавлено "+money(amount)+". Продолжительность смены: "+timeString(seconds)+".":
-"Смена завершена. Доход не добавлен, так как сумма равна нулю.",
+"В доходы и историю добавлено "+money(amount)+". Продолжительность смены: "+timeString(durationSeconds)+".":
+"Смена сохранена с заработком 0 ₽. Продолжительность смены: "+timeString(durationSeconds)+". Вы сможете указать заработок позже, отредактировав операцию в истории.",
 [{text:"Хорошо",className:"primary"}]
 );
+}
+
+function finishShift(){
+let amount=safeNum($("shiftEarningsInput").value);
+let seconds=getShiftSeconds();
+let toGoal=data.timer.toGoal;
+
+let durationSeconds=Math.floor(seconds);
+
+/* Защита от случайного завершения смены без заработка */
+if(amount===0&&durationSeconds>0){
+showModal(
+"Не указан заработок",
+"Вы отработали "+timeString(durationSeconds)+", но не указали заработок. Вернуться и ввести сумму или сохранить смену с 0 ₽?",
+[
+{
+text:"Ввести сумму",
+className:"primary",
+action:()=>{
+/* Таймер и его состояние остаются без изменений */
+$("shiftEarningsInput").focus();
+}
+},
+{
+text:"Сохранить с 0 ₽",
+className:"greenbtn",
+action:()=>{
+saveFinishedShift(0,durationSeconds,toGoal);
+}
+}
+]
+);
+return;
+}
+
+/* Обычное завершение смены */
+saveFinishedShift(amount,durationSeconds,toGoal);
 }
 
 function resetData(){
@@ -864,5 +958,24 @@ if(data.timer.running)renderTimer();
 
 })();
 </script>
+
+
+<script id="pwa-app-maker-service-worker">
+(function(){
+if("serviceWorker" in navigator){
+window.addEventListener("load",function(){
+navigator.serviceWorker.register("./sw.js",{scope:"./"})
+.then(function(registration){
+console.log("PWA Service Worker зарегистрирован:",registration.scope);
+})
+.catch(function(error){
+console.error("Ошибка регистрации Service Worker:",error);
+});
+});
+}
+})();
+</script>
+
+
 </body>
 </html>
