@@ -145,6 +145,38 @@ button{cursor:pointer;border:0}
 
 <section class="page" id="page-history">
 <div class="section-title">История операций</div>
+
+<div class="card">
+<h3>Статистика курьера за месяц</h3>
+<div class="stats">
+<div class="stat">
+<span class="muted">Смен за месяц</span>
+<strong id="courierShifts">0</strong>
+</div>
+<div class="stat">
+<span class="muted">Часов за месяц</span>
+<strong id="courierHours">0 ч</strong>
+</div>
+<div class="stat">
+<span class="muted">Заказов за месяц</span>
+<strong id="courierOrders">0</strong>
+<div class="small-note" id="courierOrdersAverage">—</div>
+</div>
+<div class="stat">
+<span class="muted">Средний чек</span>
+<strong id="courierAverageCheck">—</strong>
+</div>
+<div class="stat">
+<span class="muted">Средняя ставка</span>
+<strong id="courierAverageRate">—</strong>
+</div>
+<div class="stat">
+<span class="muted">В среднем за смену</span>
+<strong id="courierAverageShift">—</strong>
+</div>
+</div>
+</div>
+
 <div class="card">
 <h3>Куда ушли деньги за месяц</h3><div id="expenseAnalytics"></div>
 <div class="divider"></div>
@@ -310,7 +342,70 @@ function renderHistory(){
  let list=[...data.transactions].filter(t=>activeFilter==="all"||t.type===activeFilter).sort((a,b)=>b.date-a.date);
  $("historyList").innerHTML=list.length?list.map(t=>renderOperation(t)).join():'<div class="empty">Операций пока нет</div>';
  document.querySelectorAll("[data-filter]").forEach(b=>b.classList.toggle("active",b.dataset.filter===activeFilter));
+ renderCourierStats();
  renderExpenseAnalytics();
+}
+function renderCourierStats(){
+ const now=Date.now();
+
+ const shifts=data.transactions.filter(t=>{
+  if(t.type!=="income"||!sameMonth(t.date,now))return false;
+
+  const isShiftCategory=t.category==="Рабочая смена";
+  const hasDuration=Number(t.durationSeconds)>0;
+  const hasOrders=/заказов\s*:\s*\d+/i.test(t.note||"");
+
+  return isShiftCategory||hasDuration||hasOrders;
+ });
+
+ const shiftCount=shifts.length;
+
+ const totalSeconds=shifts.reduce(
+  (sum,t)=>sum+safeNum(t.durationSeconds),0
+ );
+
+ const totalOrders=shifts.reduce((sum,t)=>{
+  const match=(t.note||"").match(/заказов\s*:\s*(\d+)/i);
+  return sum+(match?Number(match[1]):0);
+ },0);
+
+ const totalEarnings=shifts.reduce(
+  (sum,t)=>sum+safeNum(t.amount),0
+ );
+
+ const totalHours=totalSeconds/3600;
+
+ const averageOrders=shiftCount>0
+  ?(totalOrders/shiftCount).toFixed(1).replace(".",",")
+  :"—";
+
+ const averageCheck=totalOrders>0
+  ?money(totalEarnings/totalOrders)
+  :"—";
+
+ const averageRate=totalHours>0
+  ?money(totalEarnings/totalHours)+"/ч"
+  :"—";
+
+ const averageShift=shiftCount>0
+  ?money(totalEarnings/shiftCount)
+  :"—";
+
+ $("courierShifts").textContent=shiftCount;
+
+ $("courierHours").textContent=totalHours>0
+  ?totalHours.toFixed(1).replace(".",",")+" ч"
+  :"0 ч";
+
+ $("courierOrders").textContent=totalOrders;
+
+ $("courierOrdersAverage").textContent=shiftCount>0
+  ?"В среднем "+averageOrders+" за смену"
+  :"—";
+
+ $("courierAverageCheck").textContent=averageCheck;
+ $("courierAverageRate").textContent=averageRate;
+ $("courierAverageShift").textContent=averageShift;
 }
 function renderExpenseAnalytics(){
  let now=Date.now(),expenses=data.transactions.filter(t=>t.type==="expense"&&sameMonth(t.date,now));
