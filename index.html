@@ -1,1 +1,869 @@
 
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#10121a">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="MY FINANCE">
+<meta name="application-name" content="MY FINANCE">
+<title>MY FINANCE</title>
+
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' rx='110' fill='%23286bfa'/%3E%3Ctext x='256' y='340' text-anchor='middle' font-family='Arial,sans-serif' font-size='300' font-weight='bold' fill='white'%3E₽%3C/text%3E%3C/svg%3E">
+<link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' rx='110' fill='%23286bfa'/%3E%3Ctext x='256' y='340' text-anchor='middle' font-family='Arial,sans-serif' font-size='300' font-weight='bold' fill='white'%3E₽%3C/text%3E%3C/svg%3E">
+
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#10121a;color:#f4f5fa;font:15px Arial,sans-serif}
+button,input,select{font:inherit}
+button{cursor:pointer;border:0}
+.app{max-width:560px;margin:auto;min-height:100vh;padding:18px 15px 18px}
+.header{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px}
+.logo{font-size:21px;font-weight:800;letter-spacing:1px}
+.muted,.hint{color:#85899b}
+.muted{font-size:12px}
+.card{background:#1b1e2a;border:1px solid #292d3c;border-radius:18px;padding:17px;margin-bottom:14px}
+.card h3{margin:0 0 14px;font-size:15px}
+.balance{font-size:30px;font-weight:800;margin:7px 0}
+.green{color:#55d69a}
+.red{color:#ff777e}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.stat{background:#242837;border-radius:13px;padding:13px}
+.stat strong{display:block;font-size:18px;margin-top:7px}
+.progress{height:9px;background:#303546;border-radius:20px;overflow:hidden;margin:12px 0}
+.progress span{height:100%;display:block;background:#6b8cff;border-radius:20px;width:0}
+.row{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+.field{margin-bottom:11px}
+.field label{display:block;font-size:12px;color:#a4a8b8;margin-bottom:6px}
+.field input,.field select{width:100%;background:#11141e;color:#fff;border:1px solid #34394b;border-radius:11px;padding:12px;outline:none;min-width:0}
+.field input:focus,.field select:focus{border-color:#7894ff}
+.btn{padding:12px 14px;border-radius:11px;background:#30364a;color:#fff;font-weight:700}
+.btn.primary{background:#6d85f5;color:white}
+.btn.greenbtn{background:#237b5a}
+.btn.danger{background:#793c48}
+.btn.small{padding:8px 10px;font-size:12px}
+.btn.full{width:100%}
+
+/* Верхняя закреплённая панель вкладок */
+.tabs{
+position:sticky;
+top:0;
+left:0;
+right:0;
+background:#171a25;
+border:1px solid #303344;
+border-radius:13px;
+display:flex;
+justify-content:center;
+gap:5px;
+padding:7px 6px;
+margin:0 -2px 16px;
+z-index:5;
+}
+.tabs button{
+flex:1;
+max-width:180px;
+background:transparent;
+color:#9297a9;
+padding:12px 5px;
+border-radius:10px;
+font-size:13px;
+}
+.tabs button.active{background:#303750;color:#fff}
+
+.page{display:none}
+.page.active{display:block}
+.operation{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 0;border-bottom:1px solid #303344}
+.operation:last-child{border:0}
+.op-title{font-weight:700}
+.op-sub{font-size:11px;color:#9297a9;margin-top:5px;line-height:1.5}
+.op-amount{font-weight:800;white-space:nowrap}
+.actions{display:flex;gap:6px;margin-top:8px}
+.timer{font-size:34px;font-weight:800;text-align:center;letter-spacing:1px;margin:14px 0}
+.center{text-align:center}
+.hidden{display:none!important}
+.modal-back{position:fixed;inset:0;background:#000a;z-index:10;display:none;align-items:center;justify-content:center;padding:18px}
+.modal-back.show{display:flex}
+.modal{width:100%;max-width:420px;max-height:90vh;overflow:auto;background:#202432;border:1px solid #3b4052;border-radius:18px;padding:18px}
+.modal h3{margin:0 0 16px}
+.modal-actions{display:flex;gap:8px;margin-top:14px}
+.modal-actions button{flex:1}
+.notice{font-size:12px;color:#a0a5b5;line-height:1.5}
+.empty{text-align:center;color:#85899b;padding:22px 5px}
+.checkline{display:flex;align-items:center;gap:9px;color:#c4c8d5;font-size:13px;margin:10px 0}
+.checkline input{width:17px;height:17px;accent-color:#7894ff}
+.section-title{font-size:18px;font-weight:800;margin:8px 0 15px}
+.pill{font-size:11px;padding:5px 8px;border-radius:20px;background:#30364a;color:#cbd2ff}
+.divider{height:1px;background:#303344;margin:13px 0}
+.ratebox{background:#242837;border-radius:12px;padding:12px;margin:12px 0}
+.ratebox strong{font-size:19px;display:block;margin-top:5px}
+.filterbar{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;margin-bottom:14px}
+.filterbar button{padding:10px 5px;border-radius:10px;background:#292e40;color:#aeb3c5;font-size:12px}
+.filterbar button.active{background:#6d85f5;color:white}
+</style>
+</head>
+
+<body>
+<div class="app">
+
+<header class="header">
+<div>
+<div class="logo">MY FINANCE</div>
+<div class="muted">Личный финансовый помощник</div>
+</div>
+<span class="pill" id="storageStatus">Сохранено</span>
+</header>
+
+<!-- Вкладки перемещены под шапку -->
+<nav class="tabs">
+<button class="active" type="button" data-page="home">Главная</button>
+<button type="button" data-page="shift">Смена / Таймер</button>
+<button type="button" data-page="history">История</button>
+</nav>
+
+<section class="page active" id="page-home">
+<div class="card">
+<div class="muted">Чистый баланс за всё время</div>
+<div class="balance" id="totalBalance">0 ₽</div>
+<div class="stats">
+<div class="stat"><span class="muted">Доход сегодня</span><strong class="green" id="todayIncome">0 ₽</strong></div>
+<div class="stat"><span class="muted">Доход за месяц</span><strong class="green" id="monthIncome">0 ₽</strong></div>
+<div class="stat"><span class="muted">Расходы за месяц</span><strong class="red" id="monthExpense">0 ₽</strong></div>
+<div class="stat"><span class="muted">Чистый результат</span><strong id="monthNet">0 ₽</strong></div>
+</div>
+</div>
+
+<div class="card">
+<div class="row">
+<h3>Моя цель</h3>
+<button class="btn small" id="editGoalBtn" type="button">Изменить</button>
+</div>
+<div class="muted" id="goalName">Моя цель</div>
+<div class="balance" id="goalSaved">0 ₽</div>
+<div class="row">
+<span class="muted" id="goalTarget">из 0 ₽</span>
+<strong id="goalPercent">0%</strong>
+</div>
+<div class="progress"><span id="goalProgress"></span></div>
+<div class="row">
+<span class="muted">Осталось накопить</span>
+<strong id="goalRemaining">0 ₽</strong>
+</div>
+<div class="muted" id="goalForecast" style="margin-top:9px">Прогноз появится после операций</div>
+<div class="divider"></div>
+<div class="muted">Ручная корректировка копилки</div>
+<div class="grid" style="margin-top:10px">
+<button class="btn greenbtn" id="addSavingsBtn" type="button">+ Пополнить</button>
+<button class="btn danger" id="subtractSavingsBtn" type="button">− Убавить</button>
+</div>
+</div>
+
+<div class="card">
+<h3>Быстрая операция</h3>
+<div class="grid">
+<button class="btn greenbtn" id="quickIncomeBtn" type="button">+ Доход</button>
+<button class="btn danger" id="quickExpenseBtn" type="button">− Расход</button>
+</div>
+</div>
+
+<div class="card">
+<div class="row">
+<h3>Последние операции</h3>
+<button class="btn small" id="goHistoryBtn" type="button">Вся история</button>
+</div>
+<div id="recentList"></div>
+</div>
+</section>
+
+<section class="page" id="page-shift">
+<div class="section-title">Смена / Таймер</div>
+<div class="card">
+<div class="muted center">Время текущей смены</div>
+<div class="timer" id="timerDisplay">00:00:00</div>
+<div class="grid">
+<button class="btn primary" id="startTimerBtn" type="button">Старт</button>
+<button class="btn" id="pauseTimerBtn" type="button">Пауза</button>
+</div>
+<div class="divider"></div>
+<div class="field">
+<label for="shiftEarningsInput">Заработок за смену, ₽</label>
+<input id="shiftEarningsInput" type="number" min="0" step="1" placeholder="Введите заработок">
+</div>
+<div class="ratebox">
+<span class="muted">Автоматическая ставка за час</span>
+<strong id="hourlyRateDisplay">0 ₽/час</strong>
+<span class="muted" id="rateExplanation">Появится после ввода заработка и времени смены</span>
+</div>
+<label class="checkline">
+<input type="checkbox" id="shiftToGoal" checked>
+Добавить заработок смены в копилку цели
+</label>
+<button class="btn greenbtn full" id="finishShiftBtn" type="button" style="margin-top:14px">Завершить смену</button>
+<p class="notice">При завершении смены введённый заработок будет добавлен в доходы и историю. После сохранения таймер и поле заработка сбросятся.</p>
+</div>
+
+<div class="card">
+<h3>Текущая смена</h3>
+<div class="row">
+<span class="muted">Статус</span>
+<strong id="shiftStatus">Не начата</strong>
+</div>
+<div class="row" style="margin-top:10px">
+<span class="muted">Продолжительность</span>
+<strong id="shiftDuration">00:00:00</strong>
+</div>
+</div>
+</section>
+
+<section class="page" id="page-history">
+<div class="section-title">История операций</div>
+<div class="card">
+<h3>Фильтр операций</h3>
+<div class="filterbar">
+<button type="button" class="active" data-filter="all">Все</button>
+<button type="button" data-filter="income">Доходы</button>
+<button type="button" data-filter="expense">Расходы</button>
+</div>
+<div id="historyList"></div>
+<div class="divider"></div>
+<button class="btn danger full" id="resetDataBtn" type="button">Сбросить все данные</button>
+<p class="notice">Будут удалены операции, цель, накопления и данные смены. Это действие нельзя отменить.</p>
+</div>
+</section>
+
+</div>
+
+<div class="modal-back" id="modalBack">
+<div class="modal">
+<h3 id="modalTitle">Окно</h3>
+<div id="modalBody"></div>
+<div class="modal-actions" id="modalActions"></div>
+</div>
+</div>
+
+<script>
+(()=>{
+"use strict";
+
+const KEY="myFinanceFullApp_v2";
+const $=id=>document.getElementById(id);
+const money=n=>Math.round(Number(n)||0).toLocaleString("ru-RU")+" ₽";
+const dateISO=t=>new Date(t).toISOString().slice(0,10);
+const sameDay=(a,b)=>dateISO(a)===dateISO(b);
+const sameMonth=(a,b)=>{
+let x=new Date(a),y=new Date(b);
+return x.getFullYear()===y.getFullYear()&&x.getMonth()===y.getMonth()
+};
+const safeNum=v=>Math.max(0,Number(v)||0);
+
+let memoryStore=null;
+let activeFilter="all";
+
+let data={
+transactions:[],
+goal:{name:"Моя цель",target:100000,baseSaved:0},
+timer:{running:false,startedAt:null,elapsed:0,earnings:0,toGoal:true}
+};
+
+function makeId(){
+return Date.now().toString(36)+Math.random().toString(36).slice(2,8)
+}
+
+function normalize(d){
+if(!d||typeof d!=="object")d={};
+
+d.transactions=Array.isArray(d.transactions)?d.transactions:[];
+d.goal=d.goal&&typeof d.goal==="object"?d.goal:{};
+d.goal.name=String(d.goal.name||"Моя цель");
+d.goal.target=safeNum(d.goal.target||100000);
+d.goal.baseSaved=Number(d.goal.baseSaved)||0;
+
+d.timer=d.timer&&typeof d.timer==="object"?d.timer:{};
+d.timer.running=!!d.timer.running;
+d.timer.startedAt=Number(d.timer.startedAt)||null;
+d.timer.elapsed=safeNum(d.timer.elapsed);
+d.timer.earnings=safeNum(d.timer.earnings??d.timer.extra);
+d.timer.toGoal=d.timer.toGoal!==false;
+
+d.transactions=d.transactions
+.filter(x=>x&&typeof x==="object")
+.map(x=>({
+id:String(x.id||makeId()),
+type:x.type==="expense"?"expense":"income",
+amount:safeNum(x.amount),
+category:String(x.category||"Другое"),
+date:Number(x.date)||Date.now(),
+toGoal:!!x.toGoal,
+note:String(x.note||"")
+}));
+
+return d
+}
+
+function loadData(){
+try{
+let raw=localStorage.getItem(KEY);
+if(raw)data=normalize(JSON.parse(raw));
+else data=normalize(data);
+memoryStore=null;
+$("storageStatus").textContent="Сохранено";
+}catch(e){
+data=normalize(memoryStore||data);
+$("storageStatus").textContent="Память сессии";
+}
+}
+
+function saveData(){
+try{
+localStorage.setItem(KEY,JSON.stringify(data));
+memoryStore=null;
+$("storageStatus").textContent="Сохранено";
+}catch(e){
+memoryStore=JSON.parse(JSON.stringify(data));
+$("storageStatus").textContent="В памяти";
+}
+}
+
+function contributions(){
+return data.transactions.reduce((s,t)=>s+(t.type==="income"&&t.toGoal?t.amount:0),0)
+}
+
+function goalSaved(){
+return Math.max(0,data.goal.baseSaved+contributions())
+}
+
+function netBalance(){
+return data.transactions.reduce((s,t)=>s+(t.type==="income"?t.amount:-t.amount),0)
+}
+
+function getShiftSeconds(){
+return data.timer.elapsed+
+(data.timer.running&&data.timer.startedAt?
+Math.max(0,(Date.now()-data.timer.startedAt)/1000):0)
+}
+
+function timeString(seconds){
+let s=Math.floor(seconds);
+let h=Math.floor(s/3600);
+let m=Math.floor(s%3600/60);
+let sec=s%60;
+return [h,m,sec].map(x=>String(x).padStart(2,"0")).join(":")
+}
+
+function formatDate(t){
+return new Date(t).toLocaleString("ru-RU",{
+day:"2-digit",month:"2-digit",year:"numeric",
+hour:"2-digit",minute:"2-digit"
+})
+}
+
+function escapeHtml(s){
+return String(s).replace(/[&<>"']/g,c=>({
+"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
+}[c]))
+}
+
+function showModal(title,body,buttons){
+$("modalTitle").textContent=title;
+$("modalBody").innerHTML=body;
+$("modalActions").innerHTML="";
+
+buttons.forEach(b=>{
+let el=document.createElement("button");
+el.type="button";
+el.className="btn "+(b.className||"");
+el.textContent=b.text;
+el.addEventListener("click",()=>{
+if(b.action)b.action();
+if(b.close!==false)closeModal();
+});
+$("modalActions").appendChild(el);
+});
+
+$("modalBack").classList.add("show");
+}
+
+function closeModal(){
+$("modalBack").classList.remove("show")
+}
+
+function inputField(id,label,value,type="text",extra=""){
+return `<div class="field"><label for="${id}">${label}</label><input id="${id}" type="${type}" value="${String(value??"").replace(/"/g,"&quot;")}" ${extra}></div>`
+}
+
+function openGoalEditor(){
+showModal(
+"Настройки цели",
+inputField("goalEditName","Название цели",data.goal.name)+
+inputField("goalEditTarget","Целевая сумма, ₽",data.goal.target,"number",'min="0"')+
+inputField("goalEditSaved","Сколько накоплено сейчас, ₽",goalSaved(),"number",'min="0"')+
+'<p class="notice">Указанная сумма станет текущим значением копилки.</p>',
+[
+{text:"Отмена"},
+{
+text:"Сохранить",
+className:"primary",
+action:()=>{
+let name=$("goalEditName").value.trim()||"Моя цель";
+let target=safeNum($("goalEditTarget").value);
+let saved=safeNum($("goalEditSaved").value);
+
+data.goal.name=name;
+data.goal.target=target;
+data.goal.baseSaved=saved-contributions();
+
+saveData();
+updateAll();
+}
+}
+]
+);
+}
+
+function openAdjustment(sign){
+showModal(
+sign>0?"Пополнить копилку":"Убавить накопления",
+inputField("adjustAmount","Сумма, ₽","","number",'min="1" step="1" placeholder="Введите сумму"'),
+[
+{text:"Отмена"},
+{
+text:"Подтвердить",
+className:sign>0?"greenbtn":"danger",
+action:()=>{
+let amount=safeNum($("adjustAmount").value);
+if(!amount)return;
+
+data.goal.baseSaved=Math.max(0,goalSaved()+sign*amount)-contributions();
+saveData();
+updateAll();
+}
+}
+]
+);
+}
+
+const categories={
+income:["Работа","Курьер","Зарплата","Продажа","Подарок","Другое"],
+expense:["Еда","Транспорт","Покупки","Учёба","Связь","Другое"]
+};
+
+function addTransaction(type,amount,category,date,toGoal,note){
+amount=safeNum(amount);
+if(!amount)return false;
+
+data.transactions.push({
+id:makeId(),
+type,
+amount,
+category:category||"Другое",
+date:date||Date.now(),
+toGoal:type==="income"&&!!toGoal,
+note:note||""
+});
+
+return true;
+}
+
+function openTransactionEditor(type,transaction){
+let t=transaction||{
+amount:"",
+category:categories[type][0],
+date:Date.now(),
+toGoal:false,
+note:""
+};
+
+let options=categories[type].map(c=>
+`<option ${c===t.category?"selected":""}>${c}</option>`
+).join("");
+
+let body=
+inputField("txAmount","Сумма, ₽",t.amount,"number",'min="1" step="1"')+
+`<div class="field"><label for="txCategory">Категория</label><select id="txCategory">${options}</select></div>`+
+inputField("txDate","Дата и время",new Date(t.date).toISOString().slice(0,16),"datetime-local")+
+inputField("txNote","Комментарий",t.note)+
+(type==="income"?
+`<label class="checkline"><input type="checkbox" id="txToGoal" ${t.toGoal?"checked":""}>Добавить доход в копилку</label>`:"");
+
+showModal(
+transaction?"Редактировать операцию":
+type==="income"?"Добавить доход":"Добавить расход",
+body,
+[
+{text:"Отмена"},
+{
+text:"Сохранить",
+className:"primary",
+action:()=>{
+let amount=safeNum($("txAmount").value);
+let date=new Date($("txDate").value).getTime();
+
+if(!amount||!Number.isFinite(date)){
+showModal(
+"Проверьте данные",
+"Введите сумму больше нуля и корректную дату.",
+[{text:"Понятно"}]
+);
+return;
+}
+
+let values={
+amount,
+category:$("txCategory").value,
+date,
+toGoal:type==="income"&&$("txToGoal")?
+$("txToGoal").checked:false,
+note:$("txNote").value.trim()
+};
+
+if(transaction)Object.assign(transaction,values);
+else addTransaction(
+type,values.amount,values.category,
+values.date,values.toGoal,values.note
+);
+
+saveData();
+updateAll();
+},
+close:false
+}
+]
+);
+}
+
+function askDelete(t){
+showModal(
+"Удалить операцию?",
+"Запись будет удалена из истории. Вклад этой операции в копилку также перестанет учитываться.",
+[
+{text:"Отмена"},
+{
+text:"Удалить",
+className:"danger",
+action:()=>{
+data.transactions=data.transactions.filter(x=>x.id!==t.id);
+saveData();
+updateAll();
+}
+}
+]
+);
+}
+
+function renderOperation(t,compact=false){
+let sign=t.type==="income"?"+":"−";
+let cls=t.type==="income"?"green":"red";
+
+return `
+<div class="operation">
+<div style="min-width:0">
+<div class="op-title">${escapeHtml(t.category)}</div>
+<div class="op-sub">
+${formatDate(t.date)}
+${t.note?" · "+escapeHtml(t.note):""}
+${t.toGoal?" · в копилку":""}
+</div>
+${compact?"":`
+<div class="actions">
+<button type="button" class="btn small edit-op" data-id="${t.id}">Изменить</button>
+<button type="button" class="btn small danger delete-op" data-id="${t.id}">Удалить</button>
+</div>
+`}
+</div>
+<div class="op-amount ${cls}">${sign}${money(t.amount)}</div>
+</div>
+`;
+}
+
+function renderHistory(){
+let list=[...data.transactions]
+.filter(t=>activeFilter==="all"||t.type===activeFilter)
+.sort((a,b)=>b.date-a.date);
+
+$("historyList").innerHTML=list.length?
+list.map(t=>renderOperation(t)).join(""):
+'<div class="empty">Операций пока нет</div>';
+
+document.querySelectorAll("[data-filter]").forEach(b=>
+b.classList.toggle("active",b.dataset.filter===activeFilter)
+);
+}
+
+function renderRecent(){
+let list=[...data.transactions]
+.sort((a,b)=>b.date-a.date)
+.slice(0,4);
+
+$("recentList").innerHTML=list.length?
+list.map(t=>renderOperation(t,true)).join(""):
+'<div class="empty">Добавьте первую операцию</div>';
+}
+
+function renderHome(){
+let now=Date.now();
+
+let today=data.transactions
+.filter(t=>t.type==="income"&&sameDay(t.date,now))
+.reduce((s,t)=>s+t.amount,0);
+
+let mi=data.transactions
+.filter(t=>t.type==="income"&&sameMonth(t.date,now))
+.reduce((s,t)=>s+t.amount,0);
+
+let me=data.transactions
+.filter(t=>t.type==="expense"&&sameMonth(t.date,now))
+.reduce((s,t)=>s+t.amount,0);
+
+$("totalBalance").textContent=money(netBalance());
+$("todayIncome").textContent=money(today);
+$("monthIncome").textContent=money(mi);
+$("monthExpense").textContent=money(me);
+$("monthNet").textContent=money(mi-me);
+
+let saved=goalSaved();
+let target=data.goal.target;
+let percent=target?Math.min(100,saved/target*100):0;
+
+$("goalName").textContent=data.goal.name;
+$("goalSaved").textContent=money(saved);
+$("goalTarget").textContent="из "+money(target);
+$("goalPercent").textContent=Math.round(percent)+"%";
+$("goalProgress").style.width=percent+"%";
+$("goalRemaining").textContent=money(Math.max(0,target-saved));
+
+let days={};
+
+data.transactions.forEach(t=>{
+let key=dateISO(t.date);
+days[key]=(days[key]||0)+(t.type==="income"?t.amount:-t.amount);
+});
+
+let vals=Object.values(days);
+let avg=vals.length?vals.reduce((a,b)=>a+b,0)/vals.length:0;
+let remaining=Math.max(0,target-saved);
+
+$("goalForecast").textContent=
+remaining===0?"Цель достигнута!":
+avg>0?
+"При среднем чистом результате "+money(avg)+" за активный день: около "+Math.ceil(remaining/avg)+" активных дней до цели.":
+"Для прогноза нужны положительные результаты.";
+}
+
+function renderTimer(){
+let seconds=getShiftSeconds();
+let duration=timeString(seconds);
+let earnings=data.timer.earnings;
+
+$("timerDisplay").textContent=duration;
+$("shiftDuration").textContent=duration;
+
+$("startTimerBtn").disabled=data.timer.running;
+$("pauseTimerBtn").disabled=!data.timer.running;
+
+$("shiftEarningsInput").value=earnings||"";
+$("shiftToGoal").checked=data.timer.toGoal;
+
+$("shiftStatus").textContent=
+data.timer.running?"Идёт смена":
+seconds>0?"На паузе":"Не начата";
+
+let rate=seconds>0?earnings/(seconds/3600):0;
+
+$("hourlyRateDisplay").textContent=money(rate)+"/час";
+$("rateExplanation").textContent=
+seconds>0?
+"Расчёт по введённому заработку и фактическому времени смены":
+"Начните таймер и введите заработок";
+}
+
+function updateAll(){
+renderHome();
+renderRecent();
+renderHistory();
+renderTimer();
+}
+
+function startTimer(){
+if(data.timer.running)return;
+
+data.timer.running=true;
+data.timer.startedAt=Date.now();
+
+saveData();
+updateAll();
+}
+
+function pauseTimer(){
+if(!data.timer.running)return;
+
+data.timer.elapsed=getShiftSeconds();
+data.timer.running=false;
+data.timer.startedAt=null;
+
+saveData();
+updateAll();
+}
+
+function finishShift(){
+let amount=safeNum($("shiftEarningsInput").value);
+let seconds=getShiftSeconds();
+let toGoal=data.timer.toGoal;
+
+if(amount>0){
+addTransaction(
+"income",
+amount,
+"Рабочая смена",
+Date.now(),
+toGoal,
+"Заработок за смену"
+);
+}
+
+data.timer={
+running:false,
+startedAt:null,
+elapsed:0,
+earnings:0,
+toGoal:true
+};
+
+saveData();
+updateAll();
+
+showModal(
+"Смена завершена",
+amount>0?
+"В доходы и историю добавлено "+money(amount)+". Продолжительность смены: "+timeString(seconds)+".":
+"Смена завершена. Доход не добавлен, так как сумма равна нулю.",
+[{text:"Хорошо",className:"primary"}]
+);
+}
+
+function resetData(){
+showModal(
+"Сбросить все данные?",
+"Все операции, цель, накопления и данные смены будут удалены. Восстановить их будет нельзя.",
+[
+{text:"Отмена"},
+{
+text:"Сбросить",
+className:"danger",
+action:()=>{
+data={
+transactions:[],
+goal:{name:"Моя цель",target:100000,baseSaved:0},
+timer:{running:false,startedAt:null,elapsed:0,earnings:0,toGoal:true}
+};
+
+saveData();
+activeFilter="all";
+updateAll();
+}
+}
+]
+);
+}
+
+function showPage(name){
+document.querySelectorAll(".page").forEach(p=>
+p.classList.toggle("active",p.id==="page-"+name)
+);
+
+document.querySelectorAll(".tabs button").forEach(b=>
+b.classList.toggle("active",b.dataset.page===name)
+);
+
+if(name==="history")renderHistory();
+if(name==="shift")renderTimer();
+
+window.scrollTo(0,0);
+}
+
+/* Навигация по вкладкам */
+document.querySelectorAll(".tabs button").forEach(b=>
+b.addEventListener("click",()=>showPage(b.dataset.page))
+);
+
+$("editGoalBtn").addEventListener("click",openGoalEditor);
+$("addSavingsBtn").addEventListener("click",()=>openAdjustment(1));
+$("subtractSavingsBtn").addEventListener("click",()=>openAdjustment(-1));
+
+$("quickIncomeBtn").addEventListener("click",()=>openTransactionEditor("income"));
+$("quickExpenseBtn").addEventListener("click",()=>openTransactionEditor("expense"));
+
+$("goHistoryBtn").addEventListener("click",()=>showPage("history"));
+
+$("startTimerBtn").addEventListener("click",startTimer);
+$("pauseTimerBtn").addEventListener("click",pauseTimer);
+$("finishShiftBtn").addEventListener("click",finishShift);
+
+$("shiftEarningsInput").addEventListener("input",e=>{
+data.timer.earnings=safeNum(e.target.value);
+
+let seconds=getShiftSeconds();
+let rate=seconds>0?data.timer.earnings/(seconds/3600):0;
+
+$("hourlyRateDisplay").textContent=money(rate)+"/час";
+$("rateExplanation").textContent=
+seconds>0?
+"Расчёт по введённому заработку и фактическому времени смены":
+"Начните таймер и введите заработок";
+
+saveData();
+});
+
+$("shiftToGoal").addEventListener("change",e=>{
+data.timer.toGoal=e.target.checked;
+saveData();
+});
+
+document.querySelectorAll("[data-filter]").forEach(b=>
+b.addEventListener("click",()=>{
+activeFilter=b.dataset.filter;
+renderHistory();
+})
+);
+
+$("historyList").addEventListener("click",e=>{
+let edit=e.target.closest(".edit-op");
+let del=e.target.closest(".delete-op");
+
+if(edit){
+let t=data.transactions.find(x=>x.id===edit.dataset.id);
+if(t)openTransactionEditor(t.type,t);
+}
+
+if(del){
+let t=data.transactions.find(x=>x.id===del.dataset.id);
+if(t)askDelete(t);
+}
+});
+
+$("resetDataBtn").addEventListener("click",resetData);
+
+$("modalBack").addEventListener("click",e=>{
+if(e.target===$("modalBack"))closeModal();
+});
+
+document.addEventListener("keydown",e=>{
+if(e.key==="Escape")closeModal();
+});
+
+/* Загрузка и восстановление данных */
+loadData();
+updateAll();
+
+/* Фоновый таймер: время рассчитывается через Date.now() */
+setInterval(()=>{
+if(data.timer.running)renderTimer();
+},1000);
+
+})();
+</script>
+</body>
+</html>
